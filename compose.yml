@@ -1,0 +1,56 @@
+services:
+  database:
+    image: postgres:15-alpine
+    container_name: cryptowatch-database
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: cryptowatch_db
+    volumes:
+      - crypto_db_data:/var/lib/postgresql/data
+    networks:
+      - crypto-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d cryptowatch_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 2s
+
+  backend:
+    build: ./backend
+    container_name: cryptowatch-backend
+    ports:
+      - "5000:5000"
+    environment:
+      PORT: 5000
+      DB_HOST: database
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: cryptowatch_db
+      DB_PORT: 5432
+    depends_on:
+      database:
+        condition: service_healthy
+    networks:
+      - crypto-network
+    restart: always
+
+  frontend:
+    build: ./frontend
+    container_name: cryptowatch-frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    networks:
+      - crypto-network
+    restart: always
+
+networks:
+  crypto-network:
+    driver: bridge
+
+volumes:
+  crypto_db_data:
+    driver: local
